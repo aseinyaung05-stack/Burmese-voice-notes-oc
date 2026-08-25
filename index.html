@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="မြန်မာအသံမှ စာသားပြောင်းခြင်း မှတ်စုစနစ် - Burmese Voice to Text Notes">
+<title>အသံမှတ်စု | Burmese Voice Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="header">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>အသံမှတ်စု</h1>
+        <p>ပြောလိုက်တာ စာဖြစ်သွားစေမယ့် မှတ်စုစနစ် · Voice to Text Notes</p>
+      </div>
+    </div>
+    <button id="themeBtn" class="theme-btn" title="အလင်း/အမှောင် ပြောင်းရန်" aria-label="Toggle theme">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+  </header>
+
+  <div id="banner" class="banner hidden">
+    <strong>သတိပေးချက် —</strong> ဤဘရောက်ဇာသည် အသံအသိအမှတ်ပြုမှုကို ထောက်ပံ့မထားပါ။ Google Chrome သို့မဟုတ် Microsoft Edge တွင် ဖွင့်၍ အသုံးပြုပါ။
+  </div>
+
+  <main class="layout">
+
+    <section class="panel recorder-panel">
+      <div class="recorder-top">
+        <label class="lang-wrap">
+          <span>ဘာသာ / Language</span>
+          <select id="langSelect">
+            <option value="my-MM">မြန်မာ (Burmese)</option>
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="en-IN">English (India)</option>
+            <option value="th-TH">ไทย (Thai)</option>
+          </select>
+        </label>
+        <div id="statusPill" class="status-pill">
+          <span class="dot"></span>
+          <span id="statusText">အသင့်ဖြစ်သည်</span>
+        </div>
+      </div>
+
+      <div class="mic-wrap">
+        <button id="micBtn" class="mic-btn" title="နှိပ်ပြီး ပြောပါ (Ctrl+M)" aria-label="Start listening">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+        </button>
+        <p class="mic-hint">နှိပ်ပြီး ပြောပါ — ထိုးသွင်းထားသည့် စာသားများကို အောက်တွင် တွေ့မြင်ရမည်</p>
+      </div>
+
+      <input id="titleInput" type="text" class="title-input" placeholder="ခေါင်းစဉ် ရေးမည်လား... (မဖြစ်မနေ မဟုတ်ပါ)">
+
+      <div class="editor-wrap">
+        <textarea id="editor" placeholder="ဒီနေရာမှာ သင်ပြောလိုက်တဲ့ စာသားတွေ ရေးသွင်းပါလိမ့်မယ်..." spellcheck="false"></textarea>
+        <div id="interim" class="interim hidden"></div>
+      </div>
+
+      <div class="meta-row">
+        <div class="counts">
+          <span><b id="wordCount">0</b> စကားလုံး</span>
+          <span class="sep">·</span>
+          <span><b id="charCount">0</b> စာလုံး</span>
+        </div>
+        <div class="hint">Ctrl + M = မိုက်ဖွင့်/ပိတ်</div>
+      </div>
+
+      <div class="actions">
+        <button id="saveBtn" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z"/></svg>
+          <span id="saveBtnLabel">မှတ်စု သိမ်းဆည်း</span>
+        </button>
+        <button id="copyBtn" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+          ကော်ပီ
+        </button>
+        <button id="downloadBtn" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+          ဒေါင်းလုဒ်
+        </button>
+        <button id="clearBtn" class="btn btn-ghost btn-danger-ghost">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          ရှင်းလင်း
+        </button>
+      </div>
+    </section>
+
+    <aside class="panel notes-panel">
+      <div class="notes-head">
+        <h2>မှတ်စုများ <span id="noteCount" class="badge">0</span></h2>
+      </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+        <input id="searchInput" type="text" placeholder="မှတ်စုများ ရှာဖွေပါ...">
+      </div>
+      <div id="notesList" class="notes-list"></div>
+    </aside>
+
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
