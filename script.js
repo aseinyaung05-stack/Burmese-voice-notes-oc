@@ -472,13 +472,23 @@
       if (has) els.langSelect.value = savedLang;
     }
 
-    if (!SR) els.banner.classList.remove("hidden");
+    if (!SR) {
+      els.banner.innerHTML = "<strong>သတိပေးချက် —</strong> ဤဘရောက်ဇာသည် အသံအသိအမှတ်ပြုမှုကို ထောက်ပံ့မထားပါ။ Google Chrome သို့မဟုတ် Microsoft Edge တွင် ဖွင့်၍ အသုံးပြုပါ။";
+      els.banner.classList.remove("hidden");
+    } else if (!window.isSecureContext) {
+      els.banner.innerHTML = "<strong>ချိတ်ဆက်မှု လုံခြုံမှု မရှိပါ —</strong> မိုက်ခရိုဖုန်း အလုပ်လုပ်ရန် HTTPS လိုအပ်သည်။ https:// ဖြင့် စတင်သော လင့်မှတဆင့် ဖွင့်ပါ (ဥပမာ - GitHub Pages လင့်)။";
+      els.banner.classList.remove("hidden");
+    }
 
     loadNotes();
     restoreDraft();
     updateCounts();
     renderNotes();
     bindEvents();
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
 
     if (SR) setStatus("အသင့်ဖြစ်သည် — မိုက်ခရိုဖုန်း နှိပ်ပါ", false);
   }
