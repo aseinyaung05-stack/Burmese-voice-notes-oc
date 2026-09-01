@@ -29,8 +29,16 @@
     notesList: $("notesList"),
     noteCount: $("noteCount"),
     themeBtn: $("themeBtn"),
+    gearBtn: $("gearBtn"),
     banner: $("banner"),
     toast: $("toast"),
+    modeSwitch: $("modeSwitch"),
+    settingsOverlay: $("settingsOverlay"),
+    apiKeyInput: $("apiKeyInput"),
+    modelSelect: $("modelSelect"),
+    settingsSaveBtn: $("settingsSaveBtn"),
+    settingsCloseBtn: $("settingsCloseBtn"),
+    micHint: document.querySelector(".mic-hint"),
   };
 
   let recognition = null;
@@ -232,7 +240,10 @@
 
   function toggleMic() {
     if (!SR) {
-      updateStartupBanner();
+    const savedAi = localStorage.getItem(LS_AIMODE);
+    setAiMode(savedAi === null ? isIOS : savedAi === "1");
+
+    updateStartupBanner();
       showToast("ဤဘရောက်ဇာတွင် အသံအသိအမှတ်ပြု မထောက်ပံ့ပါ။ Safari သို့မဟုတ် Chrome သုံးပါ။", "warn");
       return;
     }
@@ -464,8 +475,302 @@
     }
   }
 
+  const LS_KEY = "mmGeminiKey";
+  const LS_MODEL = "mmGeminiModel";
+  const LS_AIMODE = "mmAiMode";
+  const MAX_REC_SECONDS = 300;
+
+  let aiMode = false;
+  let recording = false;
+  let mediaStream = null;
+  let audioCtx = null;
+  let processorNode = null;
+  let sourceNode = null;
+  let recordedChunks = [];
+  let recStartTime = 0;
+  let recTimer = null;
+
+  const LANG_NAMES = {
+    "my-MM": "Burmese (Myanmar language)",
+    "en-US": "American English",
+    "en-GB": "British English",
+    "en-IN": "Indian English",
+    "th-TH": "Thai",
+  };
+
+  function setAiMode(on) {
+    aiMode = !!on;
+    localStorage.setItem(LS_AIMODE, aiMode ? "1" : "0");
+    const btns = els.modeSwitch.querySelectorAll(".mode-btn");
+    btns.forEach((b) => b.classList.toggle("active", b.dataset.mode === (aiMode ? "gemini" : "live")));
+    if (aiMode) {
+      els.micHint.textContent = "နှိပ်၍ ပြောပါ — ပြီးလျှင် ထပ်နှိပ်ပါ။ Gemini AI က မြန်မာစာ ပြန်ရေးပေးမည် (iPhone တွင် အလုပ်လုပ်သည်)";
+    } else {
+      els.micHint.textContent = "နှိပ်ပြီး ပြောပါ — ထိုးသွင်းထားသည့် စာသားများကို အောက်တွင် တွေ့မြင်ရမည်";
+    }
+  }
+
+  function openSettings() {
+    els.apiKeyInput.value = localStorage.getItem(LS_KEY) || "";
+    const m = localStorage.getItem(LS_MODEL);
+    if (m) {
+      const has = [...els.modelSelect.options].some((o) => o.value === m);
+      if (has) els.modelSelect.value = m;
+    }
+    els.settingsOverlay.classList.remove("hidden");
+  }
+
+  function closeSettings() {
+    els.settingsOverlay.classList.add("hidden");
+  }
+
+  function saveSettings() {
+    const key = els.apiKeyInput.value.trim();
+    if (key) localStorage.setItem(LS_KEY, key);
+    else localStorage.removeItem(LS_KEY);
+    localStorage.setItem(LS_MODEL, els.modelSelect.value);
+    closeSettings();
+    showToast(key ? "Gemini settings သိမ်းဆည်းပြီးပါပြီ" : "API Key ဖျက်လိုက်ပါသည်");
+  }
+
+  async function startRecording() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("ဤဘရောက်ဇာတွင် အသံသွင်း မရနိုင်ပါ", "error");
+      return;
+    }
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      const n = e && e.name ? e.name : "";
+      if (n === "NotAllowedError" || n === "SecurityError" || n === "PermissionDeniedError") {
+        showPermissionFix();
+        showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
+      } else {
+        showToast("မိုက်ခရိုဖုန်း မတွေ့ပါ", "error");
+      }
+      return;
+    }
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+      processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      recordedChunks = [];
+      processorNode.onaudioprocess = (e) => {
+        if (recording) recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      };
+      const silent = audioCtx.createGain();
+      silent.gain.value = 0;
+      sourceNode.connect(processorNode);
+      processorNode.connect(silent);
+      silent.connect(audioCtx.destination);
+      recording = true;
+      recStartTime = Date.now();
+      els.micBtn.classList.add("listening");
+      els.statusPill.classList.add("busy");
+      recTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - recStartTime) / 1000);
+        if (sec >= MAX_REC_SECONDS) {
+          stopAndTranscribe();
+          return;
+        }
+        const mm = Math.floor(sec / 60);
+        const ss = String(sec % 60).padStart(2, "0");
+        setStatus("အသံသွင်းနေဆဲ " + mm + ":" + ss + " — ပြီးလျှင် ထပ်နှိပ်ပါ", true);
+      }, 400);
+      setStatus("အသံသွင်းနေဆဲ 0:00 — ပြီးလျှင် ထပ်နှိပ်ပါ", true);
+    } catch (e) {
+      cancelRecording();
+      showToast("အသံသွင်းစတင်၍ မရပါ: " + (e && e.message ? e.message : "unknown"), "error");
+    }
+  }
+
+  function teardownAudio() {
+    clearInterval(recTimer);
+    recording = false;
+    try { if (processorNode) processorNode.disconnect(); } catch (_) {}
+    try { if (sourceNode) sourceNode.disconnect(); } catch (_) {}
+    try { if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    try { if (audioCtx && audioCtx.state !== "closed") audioCtx.close(); } catch (_) {}
+    processorNode = null;
+    sourceNode = null;
+    mediaStream = null;
+    audioCtx = null;
+    els.micBtn.classList.remove("listening");
+    els.statusPill.classList.remove("busy");
+  }
+
+  function cancelRecording() {
+    teardownAudio();
+    recordedChunks = [];
+    setStatus("ရပ်တန့်ထားသည်", false);
+  }
+
+  function downsample(f32, from, to) {
+    if (from === to) return f32;
+    const ratio = from / to;
+    const len = Math.floor(f32.length / ratio);
+    const out = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const pos = i * ratio;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, f32.length - 1);
+      const frac = pos - i0;
+      out[i] = f32[i0] * (1 - frac) + f32[i1] * frac;
+    }
+    return out;
+  }
+
+  function encodeWav(samples, rate) {
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const v = new DataView(buf);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, "RIFF");
+    v.setUint32(4, 36 + samples.length * 2, true);
+    ws(8, "WAVE");
+    ws(12, "fmt ");
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true);
+    ws(36, "data");
+    v.setUint32(40, samples.length * 2, true);
+    let o = 44;
+    for (let i = 0; i < samples.length; i++, o += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result).split(",")[1] || "");
+      fr.onerror = () => reject(new Error("read failed"));
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function cleanTranscript(t) {
+    let out = String(t || "").trim();
+    out = out.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/i, "");
+    out = out.replace(/^["'“”]+/, "").replace(/["'“”]+$/, "");
+    return out.trim();
+  }
+
+  async function transcribeWithGemini(wavBlob) {
+    const key = localStorage.getItem(LS_KEY);
+    if (!key) {
+      openSettings();
+      showToast("Gemini API Key လိုအပ်ပါသည် — Settings တွင် ထည့်ပါ", "warn");
+      return null;
+    }
+    const model = localStorage.getItem(LS_MODEL) || "gemini-2.5-flash";
+    const b64 = await blobToBase64(wavBlob);
+    const langName = LANG_NAMES[els.langSelect.value] || "Burmese (Myanmar language)";
+    const prompt =
+      "Transcribe the speech in this audio exactly as spoken. The spoken language is " + langName + ". " +
+      "Write natural continuous text without timestamps. Output ONLY the transcription text — no explanations, no quotes, no markdown.";
+    const body = {
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "audio/wav", data: b64 } }] }],
+      generationConfig: { temperature: 0 },
+    };
+    let res;
+    try {
+      res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      showToast("အင်တာနက် ချိတ်ဆက်မှု စစ်ပါ", "error");
+      return null;
+    }
+    if (!res.ok) {
+      let msg = "HTTP " + res.status;
+      try {
+        const err = await res.json();
+        msg = (err.error && err.error.message) ? err.error.message : msg;
+      } catch (_) {}
+      if (res.status === 400 && /API key not valid|API_KEY_INVALID/i.test(msg)) showToast("API Key မမှန်ပါ — Settings တွင် ပြန်စစ်ပါ", "error");
+      else if (res.status === 403) showToast("Key ကို ခွင့်ပြုချက် မရှိပါ (restrictions စစ်ပါ)", "error");
+      else if (res.status === 429) showToast("နေ့စဉ် အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်သွားပါပြီ — နက်ဖြန် ထပ်စမ်းပါ", "warn");
+      else showToast("Gemini အမှား: " + msg, "error");
+      return null;
+    }
+    const data = await res.json();
+    const cand = data.candidates && data.candidates[0];
+    const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
+    const text = cleanTranscript(parts.map((p) => p.text || "").join(""));
+    if (!text) {
+      showToast("အသံ မတွေ့ပါ သို့မဟုတ် မရှင်းလင်းပါ — ထပ်စမ်းကြည့်ပါ", "warn");
+      return null;
+    }
+    return text;
+  }
+
+  async function stopAndTranscribe() {
+    const rate = audioCtx ? audioCtx.sampleRate : 48000;
+    const merged = new Float32Array(recordedChunks.reduce((n, c) => n + c.length, 0));
+    let off = 0;
+    for (const c of recordedChunks) { merged.set(c, off); off += c.length; }
+    teardownAudio();
+    recordedChunks = [];
+    if (merged.length < rate * 0.4) {
+      setStatus("အသံ တိုလွန်းသည်", false);
+      showToast("အသံ အလွန်တိုပါသည် — စကားနည်းနည်း ပြောပါ", "warn");
+      return;
+    }
+    const wav = encodeWav(downsample(merged, rate, 16000), 16000);
+    setStatus("Gemini AI ဖြင့် ပြန်ရေးနေဆဲ…", false);
+    els.statusPill.classList.add("busy");
+    const text = await transcribeWithGemini(wav);
+    els.statusPill.classList.remove("busy");
+    if (text === null) {
+      setStatus("ရပ်တန့်ထားသည်", false);
+      return;
+    }
+    appendFinal(text);
+    updateCounts();
+    saveDraft();
+    setStatus("ပြီးပါပြီ — ဆက်ပြောရန် နှိပ်ပါ", false);
+    showToast("Gemini မှ စာသား ထည့်ပြီးပါပြီ");
+  }
+
+  async function toggleAiRecording() {
+    if (recording) {
+      await stopAndTranscribe();
+    } else {
+      await startRecording();
+    }
+  }
+
   function bindEvents() {
-    els.micBtn.addEventListener("click", toggleMic);
+    els.micBtn.addEventListener("click", () => {
+      if (aiMode) toggleAiRecording();
+      else toggleMic();
+    });
+
+    els.modeSwitch.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (listening || recording) {
+          showToast("အသံသွင်းနေစဉ် မုဒ်ပြောင်း၍ မရနိုင်ပါ", "warn");
+          return;
+        }
+        setAiMode(btn.dataset.mode === "gemini");
+      });
+    });
+
+    els.gearBtn.addEventListener("click", openSettings);
+    els.settingsSaveBtn.addEventListener("click", saveSettings);
+    els.settingsCloseBtn.addEventListener("click", closeSettings);
+    els.settingsOverlay.addEventListener("click", (e) => {
+      if (e.target === els.settingsOverlay) closeSettings();
+    });
 
     els.langSelect.addEventListener("change", () => {
       localStorage.setItem(LS_LANG, els.langSelect.value);
@@ -564,8 +869,9 @@
         e.preventDefault();
         toggleMic();
       }
-      if (e.key === "Escape" && listening) {
-        stopListening(true);
+      if (e.key === "Escape") {
+        if (listening) stopListening(true);
+        if (recording) cancelRecording();
       }
     });
   }

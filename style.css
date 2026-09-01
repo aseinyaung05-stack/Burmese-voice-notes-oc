@@ -276,3 +276,47 @@ textarea::placeholder, .title-input::placeholder, .search-wrap input::placeholde
   border: none;
 }
 .banner-btn:hover { filter: brightness(1.1); }
+
+.mode-row { display: flex; justify-content: center; margin: 16px 0 4px; }
+.mode-switch {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--field); border: 1px solid var(--border); border-radius: 12px;
+}
+.mode-btn {
+  font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted);
+  background: transparent; border: none; border-radius: 9px;
+  padding: 8px 16px; cursor: pointer; transition: all 0.15s ease;
+}
+.mode-btn.active {
+  color: #fff; background: linear-gradient(135deg, var(--primary), var(--accent));
+}
+
+.overlay {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(5, 8, 18, 0.55); backdrop-filter: blur(4px);
+  display: grid; place-items: center; padding: 20px;
+}
+.settings-card {
+  width: 100%; max-width: 420px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; box-shadow: var(--shadow);
+  padding: 22px; display: grid; gap: 12px;
+}
+.settings-card h3 { font-size: 17px; }
+.set-note { font-size: 13px; color: var(--muted); }
+.key-link {
+  font-size: 13.5px; font-weight: 600; color: var(--primary);
+  text-decoration: none; word-break: break-all;
+}
+.key-link:hover { text-decoration: underline; }
+.settings-card input, .settings-card select {
+  font-family: inherit; font-size: 14px; color: var(--text);
+  background: var(--field); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 13px; width: 100%;
+}
+.settings-card input:focus, .settings-card select:focus { outline: none; border-color: var(--primary); }
+.set-label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.set-actions { display: flex; gap: 10px; margin-top: 4px; }
+.set-actions .btn { flex: 1; justify-content: center; }
+
+.status-pill.busy .dot { background: var(--accent); animation: blink 0.8s ease infinite; }
