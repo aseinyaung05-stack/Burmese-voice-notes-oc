@@ -267,3 +267,12 @@ textarea::placeholder, .title-input::placeholder, .search-wrap input::placeholde
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
 .toast.warn { background: #f59e0b; color: #fff; }
 .toast.error { background: var(--danger); color: #fff; }
+
+.banner ol { margin: 8px 0 0 18px; display: grid; gap: 4px; }
+.banner-btn {
+  margin-top: 10px; font-family: inherit; font-size: 13.5px; font-weight: 600;
+  padding: 8px 16px; border-radius: 10px; cursor: pointer;
+  background: var(--warn-text); color: var(--warn-bg);
+  border: none;
+}
+.banner-btn:hover { filter: brightness(1.1); }

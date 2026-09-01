@@ -141,19 +141,25 @@
     };
 
     recognition.onerror = (e) => {
-      const code = e.error;
+      const code = e.error || "unknown";
       if (code === "not-allowed" || code === "service-not-allowed") {
         stopListening(true);
         setStatus("ခွင့်ပြုချက် ပိတ်ထားသည်", false);
-        showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပေးပါ။ Browser settings တွင် ခွင့်ပြုရန်လိုသည်။", "error");
+        showPermissionFix();
+        showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
       } else if (code === "audio-capture") {
         stopListening(true);
-        setStatus("မိုက်မတွေ့ပါ", false);
-        showToast("မိုက်ခရိုဖုန်း မတွေ့ပါ။ ချိတ်ဆက်ထားပါသလား?", "error");
+        setStatus("မိုက်မတွေ့ပါ (audio-capture)", false);
+        showToast("မိုက်ခရိုဖုန်း မတွေ့ပါ။ ဖုန်းတွင် အခြား app က မသုံးစေရန် စစ်ပါ။", "error");
       } else if (code === "network") {
         stopListening(true);
-        setStatus("ကွန်ရက်အမှား", false);
-        showToast("အသံအသိအမှတ်ပြုရန် အင်တာနेट ချိတ်ဆက်မှု လိုအပ်သည်။", "error");
+        setStatus("ကွန်ရက်အမှား (network)", false);
+        showToast("Google အသံဝန်ဆောင်မှု မရောက်ပါ — အင်တာနက်/VPN စစ်ပါ", "error");
+      } else if (code === "aborted" || code === "no-speech") {
+        setStatus(code === "aborted" ? "ရပ်တန့်သည်" : "အသံ မကြားပါ", false);
+      } else {
+        setStatus("အမှား: " + code, false);
+        showToast("နည်းပညာအမှား: " + code, "error");
       }
     };
 
@@ -202,17 +208,27 @@
     if (!resetWant) setStatus("ရပ်တန့်ထားသည်", false);
   }
 
-  function toggleMic() {
+  async function toggleMic() {
     if (!SR) {
-      els.banner.classList.remove("hidden");
+      updateStartupBanner();
       showToast("ဤဘရောက်ဇာတွင် အသံအသိအမှတ်ပြု မထောက်ပံ့ပါ။ Chrome သုံးပါ။", "warn");
       return;
     }
     if (listening || wantListening) {
       stopListening(true);
-    } else {
-      startListening();
+      return;
     }
+    const mic = await checkMic();
+    if (mic === "NotAllowedError" || mic === "SecurityError" || mic === "PermissionDeniedError") {
+      showPermissionFix();
+      showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
+      return;
+    }
+    if (mic === "NotFoundError" || mic === "DevicesNotFoundError" || mic === "OverconstrainedError") {
+      showToast("မိုက်ခရိုဖုန်း မတွေ့ပါ — ဖုန်းတွင် မိုက်ပါရှိမှန်း စစ်ပါ", "error");
+      return;
+    }
+    startListening();
   }
 
   function saveDraft() {
@@ -356,6 +372,80 @@
     localStorage.setItem(LS_THEME, t);
   }
 
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|LinkedInApp|Snapchat|Telegram|Twitter|Pinterest|musical_ly|Bytedance|trill_|WebView|wv\)/i.test(ua);
+
+  function setBanner(html) {
+    els.banner.innerHTML = html;
+    els.banner.classList.remove("hidden");
+    const btn = document.getElementById("copyLinkBtn");
+    if (btn) {
+      btn.addEventListener("click", async () => {
+        if (await copyText(location.href)) showToast("Link ကော်ပီ ယူပြီးပါပြီ — Chrome app တွင် ကပ်၍ ဖွင့်ပါ");
+      });
+    }
+  }
+
+  function hideBanner() {
+    els.banner.classList.add("hidden");
+  }
+
+  function showPermissionFix() {
+    let steps;
+    if (isAndroid) {
+      steps =
+        "<ol>" +
+        "<li>လိပ်စာတန်းရှိ <b>🔒 / ⚠ / ⓘ</b> သင်္ကေတကို နှိပ်ပါ</li>" +
+        "<li><b>Permissions</b> → <b>Microphone</b> → <b>Allow</b> ရွေးပါ</li>" +
+        "<li>စာမျက်နှာကို <b>Refresh</b> ပြန်လုပ်ပါ</li>" +
+        "</ol>";
+    } else if (isIOS) {
+      steps =
+        "<ol>" +
+        "<li>iPhone Settings ကို ဖွင့်ပါ</li>" +
+        "<li><b>Apps → Safari → Microphone</b> → <b>Allow</b> လုပ်ပါ</li>" +
+        "<li>Safari ပြန်ဖွင့်၍ ဤစာမျက်နှာကို ပြန်ဖွင့်ပါ</li>" +
+        "</ol>";
+    } else {
+      steps = "<ol><li>Address bar ရှိ 🔒 သင်္ကေတ → Site settings → Microphone → Allow</li><li>စာမျက်နှာကို Refresh ပြန်လုပ်ပါ</li></ol>";
+    }
+    let html = "<strong>မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားပါသည် —</strong> အောက်ပါအတိုင်း ပြင်ပါ:";
+    html += steps;
+    if (inAppBrowser) {
+      html += "<p style='margin-top:8px'><b>အရေးကြီး:</b> ဤနေရာမှ link ကို ကော်ပီယူပြီး <b>Chrome app</b> (Facebook/Messenger အတွင်း browser မဟုတ်) တွင် ဖွင့်ပါ။</p><button id='copyLinkBtn' class='banner-btn'>Link ကော်ပီယူ</button>";
+    }
+    setBanner(html);
+  }
+
+  function updateStartupBanner() {
+    if (!SR) {
+      setBanner("<strong>သတိပေးချက် —</strong> ဤဘရောက်ဇာသည် အသံအသိအမှတ်ပြုမှုကို ထောက်ပံ့မထားပါ။ Google Chrome သို့မဟုတ် Safari (iOS 14.5+) တွင် ဖွင့်ပါ။");
+      return;
+    }
+    if (!window.isSecureContext) {
+      setBanner("<strong>ချိတ်ဆက်မှု လုံခြုံမှု မရှိပါ —</strong> မိုက်ခရိုဖုန်း အလုပ်လုပ်ရန် HTTPS လိုအပ်သည်။ https:// ဖြင့် စတင်သော လင့်မှတဆင့် ဖွင့်ပါ။");
+      return;
+    }
+    if (inAppBrowser) {
+      setBanner("<strong>သတိပေးချက် —</strong> သင်သည် app အတွင်း browser (Facebook/Messenger/Telegram စသဖြင့်) ဖြင့် ဖွင့်ထားပါသည်။ မိုက်ခရိုဖုန်း အလုပ်လုပ်ရန် link ကို ကော်ပီယူပြီး <b>Chrome</b> app တွင် ဖွင့်ပါ။<br><button id='copyLinkBtn' class='banner-btn'>Link ကော်ပီယူ</button>");
+      return;
+    }
+    hideBanner();
+  }
+
+  async function checkMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return "unsupported";
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return "ok";
+    } catch (e) {
+      return e && e.name ? e.name : "error";
+    }
+  }
+
   function bindEvents() {
     els.micBtn.addEventListener("click", toggleMic);
 
@@ -472,13 +562,7 @@
       if (has) els.langSelect.value = savedLang;
     }
 
-    if (!SR) {
-      els.banner.innerHTML = "<strong>သတိပေးချက် —</strong> ဤဘရောက်ဇာသည် အသံအသိအမှတ်ပြုမှုကို ထောက်ပံ့မထားပါ။ Google Chrome သို့မဟုတ် Microsoft Edge တွင် ဖွင့်၍ အသုံးပြုပါ။";
-      els.banner.classList.remove("hidden");
-    } else if (!window.isSecureContext) {
-      els.banner.innerHTML = "<strong>ချိတ်ဆက်မှု လုံခြုံမှု မရှိပါ —</strong> မိုက်ခရိုဖုန်း အလုပ်လုပ်ရန် HTTPS လိုအပ်သည်။ https:// ဖြင့် စတင်သော လင့်မှတဆင့် ဖွင့်ပါ (ဥပမာ - GitHub Pages လင့်)။";
-      els.banner.classList.remove("hidden");
-    }
+    updateStartupBanner();
 
     loadNotes();
     restoreDraft();
