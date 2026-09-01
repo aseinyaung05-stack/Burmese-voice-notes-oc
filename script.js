@@ -152,6 +152,10 @@
               "<ol><li>အောက်ဖြင့် Link ကော်ပီ ခလုတ်ကို နှိပ်ပါ</li><li>Safari app တွင် ကပ်၍ ဖွင့်ပါ</li><li>မိုက်ခရိုဖုန်း ခွင့်ပြုချက် <b>Allow</b> လုပ်ပါ</li></ol>" +
               "<button id='copyLinkBtn' class='banner-btn'>Link ကော်ပီယူ</button>");
             showToast("iPhone Chrome တွင် မဖြစ်နိုင်ပါ — Safari ဖြင့် ဖွင့်ပါ", "error");
+          } else if (isIOS) {
+            setBanner("<strong>iPhone ကန့်သတ်ချက် ဖြစ်နိုင်ပါသည် —</strong> Apple သည် မြန်မာဘာသာ အသံအသိအမှတ်ပြုမှုကို ထောက်ပံ့ခြင်း မရှိပါ။ စမ်းသပ်ကြည့်ရန်:" +
+              "<ol><li>ဘာသာရွေးခန်းတွင် <b>English (US)</b> ရွေးကာ မိုက်ခလုတ် ထပ်နှိပ်ပါ</li><li>English ဖြင့် အလုပ်လုပ်ပါက — iPhone တွင် မြန်မာအသံ အသိအမှတ်ပြုခြင်း မရနိုင်ပါ (Android ဖုန်းတွင် မြန်မာ အလုပ်လုပ်မည်)</li><li>Settings → General → Keyboard → <b>Enable Dictation</b> ဖွင့်ထားမှန်း စစ်ပါ</li></ol>");
+            showToast("iPhone တွင် မြန်မာအသံ မထောက်ပံ့ပါ — English ဖြင့် စမ်းကြည့်ပါ", "error");
           } else {
             setBanner("<strong>အသံစနစ်အမှား —</strong> မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ရှိသော်လည်း အသံအသိအမှတ်ပြုမှု မအောင်မြင်ပါ။ Browser ကို အပြီးအပိုင် ပိတ်၍ ပြန်ဖွင့်ပါ၊ သို့မဟုတ် browser ကို နောက်ဆုံးဗားရှင်းသို့ မွမ်းမံပါ။");
             showToast("Browser ပိတ်၍ ပြန်ဖွင့်ပါ၊ သို့မဟုတ် မွမ်းမံပါ", "error");
