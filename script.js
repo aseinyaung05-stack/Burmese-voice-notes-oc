@@ -140,13 +140,31 @@
       saveDraft();
     };
 
-    recognition.onerror = (e) => {
+    recognition.onerror = async (e) => {
       const code = e.error || "unknown";
       if (code === "not-allowed" || code === "service-not-allowed") {
         stopListening(true);
-        setStatus("ခွင့်ပြုချက် ပိတ်ထားသည်", false);
-        showPermissionFix();
-        showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
+        const mic = await checkMic();
+        if (mic === "ok") {
+          setStatus("အသံစနစ် ပိတ်ထားသည်", false);
+          if (isIOS && /CriOS/i.test(ua)) {
+            setBanner("<strong>iPhone Chrome ကန့်သတ်ချက် —</strong> iPhone ရှိ Chrome app သည် အသံအသိအမှတ်ပြုမှုကို ခွင့်မပြုပါ (Apple စည်းမျဉ်း)။ <b>Safari</b> ဖြင့် ဖွင့်ပါ:" +
+              "<ol><li>အောက်ဖြင့် Link ကော်ပီ ခလုတ်ကို နှိပ်ပါ</li><li>Safari app တွင် ကပ်၍ ဖွင့်ပါ</li><li>မိုက်ခရိုဖုန်း ခွင့်ပြုချက် <b>Allow</b> လုပ်ပါ</li></ol>" +
+              "<button id='copyLinkBtn' class='banner-btn'>Link ကော်ပီယူ</button>");
+            showToast("iPhone Chrome တွင် မဖြစ်နိုင်ပါ — Safari ဖြင့် ဖွင့်ပါ", "error");
+          } else {
+            setBanner("<strong>အသံစနစ်အမှား —</strong> မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ရှိသော်လည်း အသံအသိအမှတ်ပြုမှု မအောင်မြင်ပါ။ Browser ကို အပြီးအပိုင် ပိတ်၍ ပြန်ဖွင့်ပါ၊ သို့မဟုတ် browser ကို နောက်ဆုံးဗားရှင်းသို့ မွမ်းမံပါ။");
+            showToast("Browser ပိတ်၍ ပြန်ဖွင့်ပါ၊ သို့မဟုတ် မွမ်းမံပါ", "error");
+          }
+        } else {
+          setStatus("ခွင့်ပြုချက် ပိတ်ထားသည်", false);
+          showPermissionFix();
+          showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
+        }
+      } else if (code === "language-not-supported") {
+        stopListening(true);
+        setStatus("ဘာသာ မထောက်ပံ့ပါ", false);
+        showToast("ဤဖုန်းတွင် မြန်မာအသံ အသိအမှတ်ပြု မရနိုင်ပါ — ဘာသာရွေးခန်းတွင် English ရွေး၍ စမ်းကြည့်ပါ", "error");
       } else if (code === "audio-capture") {
         stopListening(true);
         setStatus("မိုက်မတွေ့ပါ (audio-capture)", false);
@@ -208,24 +226,14 @@
     if (!resetWant) setStatus("ရပ်တန့်ထားသည်", false);
   }
 
-  async function toggleMic() {
+  function toggleMic() {
     if (!SR) {
       updateStartupBanner();
-      showToast("ဤဘရောက်ဇာတွင် အသံအသိအမှတ်ပြု မထောက်ပံ့ပါ။ Chrome သုံးပါ။", "warn");
+      showToast("ဤဘရောက်ဇာတွင် အသံအသိအမှတ်ပြု မထောက်ပံ့ပါ။ Safari သို့မဟုတ် Chrome သုံးပါ။", "warn");
       return;
     }
     if (listening || wantListening) {
       stopListening(true);
-      return;
-    }
-    const mic = await checkMic();
-    if (mic === "NotAllowedError" || mic === "SecurityError" || mic === "PermissionDeniedError") {
-      showPermissionFix();
-      showToast("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် ပိတ်ထားသည် — အပေါ်မှာ ပြထားသော နည်းလမ်းအတိုင်း ပြင်ပါ", "error");
-      return;
-    }
-    if (mic === "NotFoundError" || mic === "DevicesNotFoundError" || mic === "OverconstrainedError") {
-      showToast("မိုက်ခရိုဖုန်း မတွေ့ပါ — ဖုန်းတွင် မိုက်ပါရှိမှန်း စစ်ပါ", "error");
       return;
     }
     startListening();
@@ -426,6 +434,12 @@
     }
     if (!window.isSecureContext) {
       setBanner("<strong>ချိတ်ဆက်မှု လုံခြုံမှု မရှိပါ —</strong> မိုက်ခရိုဖုန်း အလုပ်လုပ်ရန် HTTPS လိုအပ်သည်။ https:// ဖြင့် စတင်သော လင့်မှတဆင့် ဖွင့်ပါ။");
+      return;
+    }
+    if (isIOS && /CriOS/i.test(ua)) {
+      setBanner("<strong>iPhone Chrome ကန့်သတ်ချက် —</strong> iPhone ရှိ Chrome app သည် အသံအသိအမှတ်ပြုမှုကို ခွင့်မပြုပါ (Apple စည်းမျဉ်း)။ <b>Safari</b> ဖြင့် ဖွင့်ပါ:" +
+        "<ol><li>အောက်ဖြင့် Link ကော်ပီ ခလုတ်ကို နှိပ်ပါ</li><li>Safari app တွင် ကပ်၍ ဖွင့်ပါ</li><li>မိုက်ခရိုဖုန်း ခွင့်ပြုချက် <b>Allow</b> လုပ်ပါ</li></ol>" +
+        "<button id='copyLinkBtn' class='banner-btn'>Link ကော်ပီယူ</button>");
       return;
     }
     if (inAppBrowser) {
