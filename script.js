@@ -672,45 +672,70 @@
     const model = localStorage.getItem(LS_MODEL) || "gemini-2.5-flash";
     const b64 = await blobToBase64(wavBlob);
     const langName = LANG_NAMES[els.langSelect.value] || "Burmese (Myanmar language)";
-    const prompt =
-      "Transcribe the speech in this audio exactly as spoken. The spoken language is " + langName + ". " +
-      "Write natural continuous text without timestamps. Output ONLY the transcription text — no explanations, no quotes, no markdown.";
-    const body = {
-      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "audio/wav", data: b64 } }] }],
-      generationConfig: { temperature: 0 },
-    };
-    let res;
-    try {
-      res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } catch (e) {
-      showToast("အင်တာနက် ချိတ်ဆက်မှု စစ်ပါ", "error");
-      return null;
-    }
-    if (!res.ok) {
-      let msg = "HTTP " + res.status;
+    const isBurmese = els.langSelect.value === "my-MM";
+    const sysText = "You are a precise speech-to-text transcription engine. You output only the exact transcript of the received audio. Never add commentary, never translate, never add quotes, never use markdown.";
+
+    const makePrompt = (forceMyanmar) =>
+      forceMyanmar
+        ? "Transcribe this audio word-for-word in Burmese, written in Myanmar Unicode script (မြန်မာစာ). The speaker is speaking Burmese. Do NOT translate into English. Do NOT write romanized Latin transliteration. Do not add any of your own words. Output ONLY the transcript text."
+        : "Transcribe the speech in this audio exactly as spoken. The spoken language is " + langName + ". Write natural continuous text without timestamps. Output ONLY the transcription text — no explanations, no quotes, no markdown.";
+
+    async function callGemini(promptText) {
+      const body = {
+        system_instruction: { parts: [{ text: sysText }] },
+        contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: "audio/wav", data: b64 } }] }],
+        generationConfig: { temperature: 0 },
+      };
+      let res;
       try {
-        const err = await res.json();
-        msg = (err.error && err.error.message) ? err.error.message : msg;
-      } catch (_) {}
-      if (res.status === 400 && /API key not valid|API_KEY_INVALID/i.test(msg)) showToast("API Key မမှန်ပါ — Settings တွင် ပြန်စစ်ပါ", "error");
-      else if (res.status === 403) showToast("Key ကို ခွင့်ပြုချက် မရှိပါ (restrictions စစ်ပါ)", "error");
-      else if (res.status === 429) showToast("နေ့စဉ် အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်သွားပါပြီ — နက်ဖြန် ထပ်စမ်းပါ", "warn");
-      else showToast("Gemini အမှား: " + msg, "error");
+        res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch (e) {
+        showToast("အင်တာနက် ချိတ်ဆက်မှု စစ်ပါ", "error");
+        return { fatal: true };
+      }
+      if (!res.ok) {
+        let msg = "HTTP " + res.status;
+        try {
+          const err = await res.json();
+          msg = (err.error && err.error.message) ? err.error.message : msg;
+        } catch (_) {}
+        if (res.status === 400 && /API key not valid|API_KEY_INVALID/i.test(msg)) showToast("API Key မမှန်ပါ — Settings တွင် ပြန်စစ်ပါ", "error");
+        else if (res.status === 403) showToast("Key ကို ခွင့်ပြုချက် မရှိပါ (restrictions စစ်ပါ)", "error");
+        else if (res.status === 429) showToast("နေ့စဉ် အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်သွားပါပြီ — နက်ဖြန် ထပ်စမ်းပါ", "warn");
+        else showToast("Gemini အမှား: " + msg, "error");
+        return { fatal: true };
+      }
+      const data = await res.json();
+      const cand = data.candidates && data.candidates[0];
+      const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
+      const text = cleanTranscript(parts.map((p) => p.text || "").join(""));
+      return { text, data, finishReason: cand && cand.finishReason };
+    }
+
+    let out = await callGemini(makePrompt(false));
+    if (out.fatal) return null;
+
+    if (isBurmese && (!out.text || !/[\u1000-\u109F]/.test(out.text))) {
+      const second = await callGemini(makePrompt(true));
+      if (!second.fatal && second.text) {
+        if (!out.text || /[\u1000-\u109F]/.test(second.text)) out = second;
+      }
+    }
+
+    if (!out.text) {
+      if (out.finishReason && out.finishReason !== "STOP") showToast("Gemini ပြန်လာမှု: " + out.finishReason + " — ထပ်စမ်းပါ", "warn");
+      else showToast("အသံ မတွေ့ပါ သို့မဟုတ် မရှင်းလင်းပါ — မိုက်ဖြင့် ကပ်၍ ရှင်းရှင်း ပြောပါ", "warn");
       return null;
     }
-    const data = await res.json();
-    const cand = data.candidates && data.candidates[0];
-    const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
-    const text = cleanTranscript(parts.map((p) => p.text || "").join(""));
-    if (!text) {
-      showToast("အသံ မတွေ့ပါ သို့မဟုတ် မရှင်းလင်းပါ — ထပ်စမ်းကြည့်ပါ", "warn");
-      return null;
-    }
-    return text;
+
+    try {
+      console.log("Gemini raw response:", JSON.stringify(out.data).slice(0, 600));
+    } catch (_) {}
+    return out.text;
   }
 
   async function stopAndTranscribe() {

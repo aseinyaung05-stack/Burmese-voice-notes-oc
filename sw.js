@@ -1,4 +1,4 @@
-const CACHE = "mm-voice-notes-v5";
+const CACHE = "mm-voice-notes-v6";
 const ASSETS = ["./", "./index.html", "./style.css", "./script.js", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
